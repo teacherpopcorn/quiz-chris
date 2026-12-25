@@ -137,11 +137,15 @@ const NIVEIS = {
 };
 const ORDEM = ["z", "a1", "a2", "b1"];
 
-const FILTRO = [
-  { p: 'Complete: "She ___ two brothers."', o: ["have", "has", "is"], c: 1 },
-  { p: 'Complete: "___ you work yesterday?"', o: ["Do", "Were", "Did"], c: 2 },
-  { p: 'Complete: "I ___ here since 2020."', o: ["have worked", "am working", "work"], c: 0 }
-];
+/* Aquecimento: 1 pergunta sorteada por degrau (basico, passado, present perfect), com o tema da serie.
+   Quiz novo: troque o banco pelas frases da serie nova. */
+const FILTRO_BANCO = [[{"p": "Complete: \"Julius ___ two jobs.\"", "o": ["have", "has", "is"], "c": 1}, {"p": "Complete: \"Chris ___ a new student at school.\"", "o": ["is", "are", "have"], "c": 0}, {"p": "Complete: \"Rochelle and Julius ___ three kids.\"", "o": ["has", "have", "is"], "c": 1}], [{"p": "Complete: \"___ Chris go to school yesterday?\"", "o": ["Do", "Was", "Did"], "c": 2}, {"p": "Complete: \"Julius ___ late last night.\"", "o": ["work", "worked", "works"], "c": 1}, {"p": "Complete: \"Where ___ Rochelle go last weekend?\"", "o": ["did", "was", "does"], "c": 0}], [{"p": "Complete: \"Julius ___ two jobs for years.\"", "o": ["has had", "is having", "have"], "c": 0}, {"p": "Complete: \"Chris ___ at that school since September.\"", "o": ["has studied", "is studying", "studies"], "c": 0}, {"p": "Complete: \"I ___ this episode three times.\"", "o": ["have seen", "am seeing", "see"], "c": 0}]];
+const embaralha = a => { a = a.slice(); for (let k = a.length - 1; k > 0; k--) { const j = Math.floor(Math.random() * (k + 1)); [a[k], a[j]] = [a[j], a[k]]; } return a; };
+const FILTRO = FILTRO_BANCO.map(pool => { const q = pool[Math.floor(Math.random() * pool.length)]; const ord = embaralha(q.o.map((t, k) => k)); return { p: q.p, o: ord.map(k => q.o[k]), c: ord.indexOf(q.c) }; });
+/* Quem ja jogou um quiz da Teacher Popcorn (mesmo site) pula o aquecimento. */
+let refazer = false;
+const lerNivel = () => { try { const n = localStorage.getItem("tp_nivel"); return NIVEIS[n] ? n : null; } catch (e) { return null; } };
+const gravaNivel = n => { try { localStorage.setItem("tp_nivel", n); } catch (e) {} };
 
 const Q = {
 z: [
@@ -212,7 +216,30 @@ function mostra(card) { trilha.appendChild(card); setTimeout(() => card.scrollIn
 function topo(txt, frac, nv) { $("topo").hidden = false; $("conta").textContent = txt; $("prog").style.width = (frac * 100) + "%"; $("nivelTopo").textContent = nv || ""; }
 function para() { document.querySelectorAll("audio").forEach(a => { a.pause(); a.currentTime = 0; }); document.querySelectorAll(".play").forEach(b => { b.classList.remove("toca"); b.textContent = "▶ Ouvir de novo"; }); }
 
+function deVolta(n) {
+  const c = el("section", "card papel");
+  c.appendChild(el("span", "rot", "De volta"));
+  c.appendChild(el("img", "ilu rec")).src = IMG.t_pensa;
+  c.appendChild(el("h2", "", "Que bom te ver de novo! 🍿"));
+  c.appendChild(el("p", "", "No último quiz você jogou no <b>" + NIVEIS[n].nome + "</b>. Sem aquecimento dessa vez: bora direto?"));
+  const go = el("button", "go", "Bora, " + NIVEIS[n].nome);
+  const chips = el("div", "chips");
+  const trava = () => { go.disabled = true; [...chips.children].forEach(x => x.disabled = true); };
+  go.onclick = () => { trava(); comeca(n); };
+  c.appendChild(go);
+  c.appendChild(el("p", "small", "Prefere outro nível?"));
+  ORDEM.filter(x => x !== n).forEach(x => { const b = el("button", "", NIVEIS[x].nome); b.onclick = () => { trava(); comeca(x); }; chips.appendChild(b); });
+  const re = el("button", "", "Refazer o aquecimento");
+  re.onclick = () => { trava(); refazer = true; pergJa(); };
+  chips.appendChild(re);
+  c.appendChild(chips);
+  topo("De volta", 1);
+  mostra(c);
+}
+
 function pergJa() {
+  const salvo = refazer ? null : lerNivel();
+  if (salvo) return deVolta(salvo);
   const c = el("section", "card papel");
   c.appendChild(el("span", "rot", "Antes de começar"));
   c.appendChild(el("img", "ilu rec")).src = IMG.t_pensa;
@@ -261,7 +288,7 @@ function revela(n, direto) {
   mostra(c);
 }
 
-function comeca(n) { nivel = n; i = 0; acertos = 0; pergunta(); }
+function comeca(n) { gravaNivel(n); nivel = n; i = 0; acertos = 0; pergunta(); }
 
 function pergunta() {
   const q = Q[nivel][i], total = Q[nivel].length, [cls, rot] = ROT[q.t];
